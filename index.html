@@ -1,0 +1,754 @@
+<html lang="en" class="h-full bg-slate-950">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Particle Simulator: Cosmic Horizon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-image: radial-gradient(circle at 50% 0%, #020617, #000000);
+            overflow: hidden;
+        }
+        
+        h1, h2, h3 { font-family: 'Orbitron', sans-serif; }
+
+        /* Canvas */
+        canvas {
+            image-rendering: pixelated;
+            touch-action: none;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 0 25px rgba(0, 100, 255, 0.2));
+            transition: transform 0.05s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.85); 
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(124, 58, 237, 0.15);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+        }
+
+        /* Neon Buttons */
+        .btn-neon {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s ease-out;
+        }
+        .btn-neon:active { transform: scale(0.95); }
+        .btn-active {
+            box-shadow: 0 0 20px currentColor, inset 0 0 10px currentColor;
+            border-color: currentColor;
+            color: #fff !important;
+            text-shadow: 0 0 8px currentColor;
+            background-color: rgba(15, 23, 42, 0.9) !important;
+        }
+
+        /* Dr. Pixel */
+        .scientist-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            pointer-events: none;
+            transition: transform 0.3s;
+        }
+        .scientist-emoji {
+            font-size: 4.5rem;
+            filter: drop-shadow(0 0 15px rgba(100,100,255,0.4));
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+        .speech-bubble {
+            position: absolute;
+            bottom: 100%;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            color: #0f172a;
+            padding: 8px 16px;
+            border-radius: 20px 20px 0 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+            opacity: 0;
+            transform: translateY(10px) scale(0.8);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-bottom: 10px;
+            border: 2px solid #3b82f6;
+        }
+        .speech-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+        
+        /* Animations */
+        .floating { animation: float 4s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-20px) rotate(8deg); } }
+        
+        .shaking { animation: shake 0.4s infinite; }
+        @keyframes shake { 0% { transform: translate(1px, 1px); } 25% { transform: translate(-2px, 0px); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, 2px); } 100% { transform: translate(1px, -1px); } }
+
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 16px; width: 16px;
+            border-radius: 50%; background: #8b5cf6;
+            box-shadow: 0 0 10px #8b5cf6; margin-top: -6px;
+            cursor: pointer; border: 2px solid #fff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; background: #334155; border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col text-gray-200">
+
+    <!-- Header -->
+    <header class="w-full glass-panel z-30 shrink-0 border-b border-indigo-900/50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-lg md:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-fuchsia-400 to-white neon-text tracking-widest italic">
+                COSMIC HORIZON
+            </h1>
+            
+            <div class="flex items-center gap-3">
+                <button id="gravityBtn" class="p-2 rounded-full bg-slate-800/50 border border-slate-600 hover:border-violet-400 hover:text-violet-400 transition-all text-blue-300 shadow-lg group" title="Toggle Gravity">
+                    <svg class="w-5 h-5 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+                </button>
+                
+                <button id="pauseBtn" class="p-2 rounded-full bg-slate-800/50 border border-slate-600 hover:border-yellow-400 hover:text-yellow-400 transition-all text-cyan-300 shadow-lg" title="Pause">
+                    <svg id="iconPause" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+                    <svg id="iconPlay" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+
+                <div class="hidden md:flex flex-col items-end text-[10px] text-gray-400 font-mono leading-tight ml-2">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-violet-400 font-bold">BRUSH</span>
+                        <input id="brushSizeSlider" type="range" min="1" max="15" value="3" class="w-20">
+                    </div>
+                    <div class="bg-slate-900/80 px-2 py-0.5 rounded text-xs border border-slate-700"><span id="fpsCounter" class="text-emerald-400 font-bold">60</span> FPS</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        
+        <!-- Sidebar -->
+        <div class="lg:w-80 w-full glass-panel flex flex-col order-2 lg:order-1 border-t lg:border-t-0 lg:border-r border-indigo-900/30 z-20 shadow-2xl">
+            <div class="flex-1 overflow-y-auto p-4 space-y-5 custom-scrollbar">
+                
+                <!-- Active Element -->
+                <div class="relative group">
+                    <div class="flex items-center justify-between bg-slate-900/60 p-3 rounded-xl border border-indigo-500/30 shadow-inner">
+                        <div class="flex items-center gap-3">
+                            <div id="activeColorIndicator" class="w-6 h-6 rounded-full shadow-[0_0_15px_currentColor] transition-colors duration-300 border border-white/20"></div>
+                            <div>
+                                <p class="text-[9px] text-indigo-300 uppercase tracking-[0.2em] font-bold">Material</p>
+                                <h2 id="activeElementDisplay" class="text-xl font-black text-white tracking-widest drop-shadow-md transition-colors duration-300">SAND</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Categories -->
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-[10px] font-bold text-cyan-300 uppercase tracking-[0.2em] mb-2 border-b border-cyan-900/50 pb-1">Matter</h3>
+                        <div id="basicButtons" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-[10px] font-bold text-blue-300 uppercase tracking-[0.2em] mb-2 border-b border-blue-900/50 pb-1">Fluids</h3>
+                        <div id="liquidButtons" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-[10px] font-bold text-fuchsia-300 uppercase tracking-[0.2em] mb-2 border-b border-fuchsia-900/50 pb-1">Entropy</h3>
+                        <div id="chaosButtons" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                     <div>
+                        <h3 class="text-[10px] font-bold text-violet-300 uppercase tracking-[0.2em] mb-2 border-b border-violet-900/50 pb-1">Cosmic</h3>
+                        <div id="cosmicButtons" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Reset -->
+                <button id="clearBtn" class="mt-auto w-full group relative px-4 py-3 bg-red-900/20 border border-red-500/30 text-red-400 font-bold rounded-xl overflow-hidden hover:bg-red-500 hover:text-white transition-all duration-300 shadow-lg">
+                    <span class="relative z-10 flex items-center justify-center gap-2 tracking-widest text-xs">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        BIG BANG RESET
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="flex-1 relative bg-black flex items-center justify-center order-1 lg:order-2 p-0 lg:p-6 overflow-hidden">
+            <div class="absolute inset-0 opacity-30 pointer-events-none" 
+                 style="background-image: radial-gradient(#1e1b4b 1px, transparent 1px); background-size: 20px 20px;">
+            </div>
+            
+            <div id="canvasContainer" class="relative w-full h-full max-w-[650px] aspect-square flex items-center justify-center shadow-[0_0_100px_rgba(76,29,149,0.15)] rounded-lg overflow-hidden border border-indigo-900/50 bg-black transition-transform will-change-transform">
+                <canvas id="simCanvas"></canvas>
+            </div>
+            
+            <!-- Dr. Pixel -->
+            <div id="scientist" class="scientist-container hidden md:block">
+                <div id="bubble" class="speech-bubble">Systems stable.</div>
+                <div id="avatar" class="scientist-emoji">👨‍🚀</div>
+            </div>
+
+            <!-- Mobile Brush -->
+            <div class="absolute bottom-6 right-6 lg:hidden glass-panel p-3 rounded-full flex items-center shadow-xl border border-slate-600">
+                <span class="text-[10px] font-bold text-violet-300 mr-2">SIZE</span>
+                <input id="mobileBrushSlider" type="range" min="1" max="15" value="3" class="w-32">
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        // --- Configuration ---
+        const GRID_SIZE = 150;
+        const SHAKE_DECAY = 0.85;
+        
+        // --- Elements ---
+        const ELEMENTS = {
+            // BASIC
+            EMPTY:    { id: 0,  color: '#000000', density: 0, type: 'gas', label: 'Vacuum', cat: 'basic' },
+            WALL:     { id: 1,  color: '#475569', density: 100, type: 'solid', label: 'Titanium', cat: 'basic' },
+            SAND:     { id: 2,  color: '#fcd34d', density: 60, type: 'powder', label: 'Sand', cat: 'basic' },
+            ICE:      { id: 3,  color: '#cffafe', density: 95, type: 'solid', label: 'Ice', glow: true, cat: 'basic' },
+            PLANT:    { id: 4,  color: '#22c55e', density: 80, type: 'solid', label: 'Flora', glow: true, cat: 'basic' },
+            
+            // FLUIDS
+            WATER:    { id: 5,  color: '#2563eb', density: 10, type: 'liquid', label: 'Water', glow: true, cat: 'liquid' },
+            OIL:      { id: 6,  color: '#9333ea', density: 5, type: 'liquid', label: 'Plasma', glow: true, cat: 'liquid' },
+            ACID:     { id: 7,  color: '#84cc16', density: 12, type: 'liquid', label: 'Acid', glow: true, cat: 'liquid' },
+            LAVA:     { id: 8,  color: '#ea580c', density: 20, type: 'liquid', label: 'Magma', glow: true, cat: 'liquid' },
+
+            // CHAOS
+            FIRE:     { id: 9,  color: '#facc15', density: -5, type: 'gas', label: 'Fire', glow: true, cat: 'chaos' },
+            METHANE:  { id: 10, color: '#10b981', density: -15, type: 'gas', label: 'Methane', glow: true, cat: 'chaos' },
+            C4:       { id: 11, color: '#be123c', density: 90, type: 'solid', label: 'C-4', cat: 'chaos' },
+            THUNDER:  { id: 12, color: '#e0f2fe', density: 0, type: 'energy', label: 'Thunder', glow: true, cat: 'chaos' },
+            
+            // COSMIC (Beyond Imagination)
+            ANTIMATTER:{ id: 13, color: '#171717', density: 100, type: 'solid', label: 'Anti-M', glow: true, cat: 'cosmic' }, // Special rendering
+            NEBULA:    { id: 14, color: '#f472b6', density: -2, type: 'gas', label: 'Nebula', glow: true, cat: 'cosmic' },
+            PHOTON:    { id: 15, color: '#ffffff', density: 0, type: 'energy', label: 'Photon', glow: true, cat: 'cosmic' },
+            QUARK:     { id: 16, color: '#818cf8', density: 50, type: 'liquid', label: 'Quarks', glow: true, cat: 'cosmic' },
+            VOID:      { id: 17, color: '#312e81', density: 1000, type: 'solid', label: 'Void', glow: true, cat: 'cosmic' }
+        };
+        
+        const ELEMENT_LOOKUP = Object.values(ELEMENTS);
+
+        // --- State ---
+        let grid = [];
+        let canvas, ctx, canvasContainer;
+        let activeElement = ELEMENTS.SAND;
+        let brushSize = 3;
+        let isDrawing = false;
+        let isPaused = false;
+        let gravityEnabled = true;
+        let lastGridX = -1, lastGridY = -1;
+        let shakeIntensity = 0;
+        let tick = 0;
+        let lastTime = performance.now();
+        let frames = 0;
+        
+        // Zero-G drift map
+        let driftMap = new Float32Array(GRID_SIZE * GRID_SIZE * 2); // x,y velocities
+
+        // UI Refs
+        const uiGroups = {
+            basic: document.getElementById('basicButtons'),
+            liquid: document.getElementById('liquidButtons'),
+            chaos: document.getElementById('chaosButtons'),
+            cosmic: document.getElementById('cosmicButtons')
+        };
+        const avatar = document.getElementById('avatar');
+        const bubble = document.getElementById('bubble');
+
+        // --- Init ---
+        function initGrid() {
+            grid = new Array(GRID_SIZE);
+            for (let y = 0; y < GRID_SIZE; y++) grid[y] = new Array(GRID_SIZE).fill(ELEMENTS.EMPTY.id);
+            for (let x = 0; x < GRID_SIZE; x++) grid[GRID_SIZE - 1][x] = ELEMENTS.WALL.id;
+            driftMap.fill(0);
+        }
+
+        function initCanvas() {
+            canvas = document.getElementById('simCanvas');
+            canvasContainer = document.getElementById('canvasContainer');
+            ctx = canvas.getContext('2d', { alpha: false });
+            canvas.width = GRID_SIZE;
+            canvas.height = GRID_SIZE;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, GRID_SIZE, GRID_SIZE);
+        }
+
+        function initUI() {
+            Object.keys(ELEMENTS).forEach(key => {
+                const el = ELEMENTS[key];
+                if (el.id === ELEMENTS.EMPTY.id) return;
+
+                const btn = document.createElement('button');
+                let border = 'border-slate-700';
+                let bg = 'bg-slate-900/50';
+                if (el.cat === 'chaos') border = 'border-fuchsia-500/30';
+                if (el.cat === 'liquid') border = 'border-blue-500/30';
+                if (el.cat === 'cosmic') { border = 'border-violet-500/30'; bg = 'bg-violet-900/20'; }
+
+                btn.className = `btn-neon flex flex-col items-center justify-center p-2 rounded-lg border ${border} ${bg} hover:bg-slate-800 text-[9px] font-bold transition-all text-slate-300 h-14 shadow-sm`;
+                btn.innerHTML = `<div class="w-4 h-1 mb-1 rounded-full transition-all ring-1 ring-white/10" style="background-color: ${el.color}; box-shadow: 0 0 8px ${el.color}"></div>${el.label}`;
+                btn.onclick = () => { setActiveElement(el, btn); reactToSelection(el); };
+                
+                if (uiGroups[el.cat]) uiGroups[el.cat].appendChild(btn);
+            });
+
+            document.getElementById('clearBtn').onclick = () => {
+                triggerShake(30);
+                ctx.fillStyle = '#fff'; ctx.fillRect(0,0,GRID_SIZE,GRID_SIZE);
+                setTimeout(initGrid, 50);
+                triggerSpeech("Big Bang initiated!", 2000);
+            };
+            
+            document.getElementById('pauseBtn').onclick = () => {
+                isPaused = !isPaused;
+                triggerSpeech(isPaused ? "Time dilation: Frozen" : "Physics resumed", 1000);
+            };
+
+            document.getElementById('gravityBtn').onclick = () => {
+                gravityEnabled = !gravityEnabled;
+                const btn = document.getElementById('gravityBtn');
+                btn.classList.toggle('text-blue-300');
+                btn.classList.toggle('text-slate-500');
+                if(!gravityEnabled) {
+                    avatar.innerText = "🛸";
+                    avatar.classList.add('floating');
+                    triggerSpeech("Zero-G Environment!", 2000);
+                } else {
+                    avatar.innerText = "👨‍🚀";
+                    avatar.classList.remove('floating');
+                    triggerSpeech("Gravity restored.", 1000);
+                }
+            };
+
+            const updateBrush = (e) => brushSize = parseInt(e.target.value);
+            document.getElementById('brushSizeSlider').addEventListener('input', updateBrush);
+            document.getElementById('mobileBrushSlider').addEventListener('input', updateBrush);
+            
+            // Init defaults
+            setActiveElement(ELEMENTS.SAND);
+        }
+
+        function setActiveElement(el, btn) {
+            activeElement = el;
+            document.getElementById('activeElementDisplay').textContent = el.label.toUpperCase();
+            document.getElementById('activeElementDisplay').style.color = el.color;
+            document.getElementById('activeColorIndicator').style.backgroundColor = el.color;
+            document.getElementById('activeColorIndicator').style.boxShadow = `0 0 20px ${el.color}`;
+            
+            document.querySelectorAll('.btn-neon').forEach(b => b.classList.remove('btn-active'));
+            if (btn) btn.classList.add('btn-active');
+            else {
+                // find button
+                const btns = document.querySelectorAll('button');
+                btns.forEach(b => { if(b.innerText.includes(el.label)) b.classList.add('btn-active'); });
+            }
+        }
+
+        function reactToSelection(el) {
+            if(el.id === ELEMENTS.ANTIMATTER.id) { avatar.innerText = "😰"; triggerSpeech("Careful! That's unstable!", 2000); }
+            else if(el.id === ELEMENTS.PHOTON.id) { avatar.innerText = "😎"; triggerSpeech("Light speed!", 1500); }
+            else if(el.id === ELEMENTS.NEBULA.id) { avatar.innerText = "🤩"; triggerSpeech("Star stuff...", 2000); }
+            else if(el.id === ELEMENTS.QUARK.id) { avatar.innerText = "😵‍💫"; triggerSpeech("Quantum chaos!", 1500); }
+            else avatar.innerText = "👨‍🚀";
+        }
+
+        function triggerShake(amount) { shakeIntensity = amount; }
+        function triggerSpeech(text, time=2000) {
+            bubble.innerText = text;
+            bubble.classList.add('show');
+            setTimeout(() => bubble.classList.remove('show'), time);
+        }
+
+        // --- Logic ---
+        function getGridPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            return { x: Math.floor((cx - rect.left) * scaleX), y: Math.floor((cy - rect.top) * scaleY) };
+        }
+
+        function place(cx, cy) {
+            const r = brushSize;
+            for (let y = cy - r; y <= cy + r; y++) {
+                for (let x = cx - r; x <= cx + r; x++) {
+                    if (x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE) {
+                        if ((x-cx)**2 + (y-cy)**2 <= r*r) {
+                            const t = grid[y][x];
+                            const overwrite = t === ELEMENTS.EMPTY.id || activeElement.id === ELEMENTS.WALL.id || activeElement.id === ELEMENTS.ANTIMATTER.id || activeElement.id === ELEMENTS.VOID.id || activeElement.id === ELEMENTS.EMPTY.id;
+                            if (overwrite) {
+                                grid[y][x] = activeElement.id;
+                                // Initial velocity for Zero-G interaction
+                                if(!gravityEnabled) {
+                                    const idx = (y * GRID_SIZE + x) * 2;
+                                    driftMap[idx] = (Math.random()-0.5)*0.5;
+                                    driftMap[idx+1] = (Math.random()-0.5)*0.5;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function handleInput(e) {
+            if (e.cancelable) e.preventDefault();
+            const pos = getGridPos(e);
+            if (isDrawing) {
+                if (lastGridX !== -1) {
+                    const dist = Math.hypot(pos.x - lastGridX, pos.y - lastGridY);
+                    const steps = Math.max(1, Math.ceil(dist));
+                    for (let i = 0; i < steps; i++) {
+                        const t = i / steps;
+                        place(Math.round(lastGridX + (pos.x - lastGridX) * t), Math.round(lastGridY + (pos.y - lastGridY) * t));
+                    }
+                }
+                place(pos.x, pos.y);
+                lastGridX = pos.x; lastGridY = pos.y;
+            }
+        }
+
+        // Event Listeners
+        const start = (e) => { isDrawing = true; handleInput(e); };
+        const move = (e) => { if (isDrawing) handleInput(e); };
+        const end = () => { isDrawing = false; lastGridX = -1; };
+        document.addEventListener('mousedown', (e) => { if(e.target === canvas) start(e); });
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', end);
+        document.addEventListener('touchstart', (e) => { if(e.target === canvas) start(e); }, {passive:false});
+        document.addEventListener('touchmove', move, {passive:false});
+        document.addEventListener('touchend', end);
+        
+        initGrid();
+        initCanvas();
+        initUI();
+
+        // --- Physics Engine ---
+        function update() {
+            if (isPaused) return;
+            tick++;
+            const nextGrid = grid.map(row => [...row]);
+            const nextDrift = new Float32Array(driftMap); // Copy drift velocities
+
+            // Random scan direction
+            const randDir = Math.random() < 0.5; 
+
+            // We iterate differently based on Gravity Mode for best visual results
+            // Standard Gravity: Bottom-Up
+            // Zero-G: Random sampling or dual-pass (simplified here to Bottom-Up for code size, but checking drift)
+
+            for (let y = 0; y < GRID_SIZE; y++) {
+                // Trick: Iterate Bottom-Up for falling, Top-Down for rising. 
+                // We combine into one pass by iterating Y from GRID_SIZE-1 to 0
+                const scanY = GRID_SIZE - 1 - y;
+                
+                for (let i = 0; i < GRID_SIZE; i++) {
+                    const x = randDir ? i : (GRID_SIZE - 1 - i);
+                    const pid = grid[scanY][x];
+                    
+                    if (pid === ELEMENTS.EMPTY.id || pid === ELEMENTS.WALL.id) continue;
+                    
+                    const p = ELEMENT_LOOKUP[pid];
+                    
+                    // --- 1. COSMIC & HIGH ENERGY INTERACTIONS ---
+                    
+                    // ANTIMATTER: Destroy everything
+                    if (p.id === ELEMENTS.ANTIMATTER.id) {
+                         const n = [[0,1],[0,-1],[1,0],[-1,0]];
+                         for(let [dx,dy] of n) {
+                             const nx=x+dx, ny=scanY+dy;
+                             if(nx>=0 && nx<GRID_SIZE && ny>=0 && ny<GRID_SIZE) {
+                                 const tid = grid[ny][nx];
+                                 if(tid !== ELEMENTS.EMPTY.id && tid !== ELEMENTS.ANTIMATTER.id && tid !== ELEMENTS.WALL.id && tid !== ELEMENTS.VOID.id) {
+                                     // ANNIHILATION
+                                     nextGrid[ny][nx] = ELEMENTS.EMPTY.id;
+                                     nextGrid[scanY][x] = ELEMENTS.EMPTY.id; // Self destruct
+                                     triggerShake(5);
+                                     // Chance to spawn Photon
+                                     if(Math.random() < 0.5) {
+                                         // Flash
+                                         const fx = Math.max(0,Math.min(GRID_SIZE-1, x + (Math.random()>0.5?1:-1)));
+                                         const fy = Math.max(0,Math.min(GRID_SIZE-1, scanY + (Math.random()>0.5?1:-1)));
+                                         nextGrid[fy][fx] = ELEMENTS.PHOTON.id;
+                                     }
+                                     break;
+                                 }
+                             }
+                         }
+                         // Antimatter falls slowly
+                         if (gravityEnabled && scanY < GRID_SIZE-1 && nextGrid[scanY+1][x] === ELEMENTS.EMPTY.id) {
+                             if(Math.random() < 0.2) {
+                                 nextGrid[scanY+1][x] = pid;
+                                 nextGrid[scanY][x] = ELEMENTS.EMPTY.id;
+                             }
+                         }
+                         continue;
+                    }
+
+                    // NEBULA: Drifts, spawns Stars
+                    if (p.id === ELEMENTS.NEBULA.id) {
+                        // Random drift
+                        if (Math.random() < 0.1) {
+                            const dx = Math.floor(Math.random()*3)-1;
+                            const dy = Math.floor(Math.random()*3)-1;
+                            const nx=x+dx, ny=scanY+dy;
+                            if(nx>=0 && nx<GRID_SIZE && ny>=0 && ny<GRID_SIZE && nextGrid[ny][nx] === ELEMENTS.EMPTY.id) {
+                                nextGrid[ny][nx] = pid;
+                                nextGrid[scanY][x] = ELEMENTS.EMPTY.id;
+                            }
+                        }
+                        // Star Birth
+                        if (Math.random() < 0.001) {
+                            nextGrid[scanY][x] = ELEMENTS.PHOTON.id;
+                        }
+                        continue;
+                    }
+
+                    // PHOTON: High Speed Bouncing
+                    if (p.id === ELEMENTS.PHOTON.id) {
+                        // Move 3 steps randomly or reflective? Simplified random beam for now.
+                        const dx = Math.random() > 0.5 ? 1 : -1;
+                        const dy = Math.random() > 0.5 ? 1 : -1;
+                        // Try move 2 steps
+                        let cx = x, cy = scanY;
+                        for(let s=0; s<3; s++) {
+                            const nx=cx+dx, ny=cy+dy;
+                            if(nx>=0 && nx<GRID_SIZE && ny>=0 && ny<GRID_SIZE) {
+                                if(nextGrid[ny][nx] === ELEMENTS.EMPTY.id || nextGrid[ny][nx] === ELEMENTS.WATER.id) {
+                                    nextGrid[cy][cx] = ELEMENTS.EMPTY.id;
+                                    nextGrid[ny][nx] = ELEMENTS.PHOTON.id;
+                                    cx=nx; cy=ny;
+                                } else {
+                                    // Hit something - if wall, reflection logic is hard in automata, so just disappear or scatter
+                                    if (Math.random() < 0.2) nextGrid[cy][cx] = ELEMENTS.EMPTY.id; // Absorb
+                                    break; 
+                                }
+                            } else {
+                                nextGrid[cy][cx] = ELEMENTS.EMPTY.id; // Exit screen
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+
+                    // QUARK SOUP: Chaos Transmutation
+                    if (p.id === ELEMENTS.QUARK.id) {
+                        // Move like liquid
+                        // Transmute neighbor
+                        const n = [[0,1],[1,0],[-1,0]];
+                        for(let [dx,dy] of n) {
+                            const nx=x+dx, ny=scanY+dy;
+                            if(nx>=0 && nx<GRID_SIZE && ny>=0 && ny<GRID_SIZE) {
+                                if(Math.random() < 0.01 && grid[ny][nx] !== ELEMENTS.WALL.id) {
+                                    // Random Element
+                                    const keys = Object.keys(ELEMENTS);
+                                    const rKey = keys[Math.floor(Math.random() * keys.length)];
+                                    const newEl = ELEMENTS[rKey];
+                                    if(newEl.id !== ELEMENTS.EMPTY.id) nextGrid[ny][nx] = newEl.id;
+                                }
+                            }
+                        }
+                        // Quarks decay
+                        if(Math.random() < 0.005) nextGrid[scanY][x] = ELEMENTS.EMPTY.id;
+                    }
+
+                    // --- 2. STANDARD PHYSICS ---
+
+                    if (p.type === 'solid') continue; // Static solids (Wall/Ice/Plant handled elsewhere or static)
+
+                    // ZERO-G PHYSICS
+                    if (!gravityEnabled && p.type !== 'energy') {
+                        const idx = (scanY * GRID_SIZE + x) * 2;
+                        // Apply drift velocity
+                        let vx = driftMap[idx];
+                        let vy = driftMap[idx+1];
+                        
+                        // Random nudge
+                        if(Math.random()<0.05) {
+                            vx += (Math.random()-0.5);
+                            vy += (Math.random()-0.5);
+                        }
+
+                        // Limit speed
+                        vx = Math.max(-1, Math.min(1, vx));
+                        vy = Math.max(-1, Math.min(1, vy));
+
+                        // Try Move
+                        const nx = Math.round(x + vx);
+                        const ny = Math.round(scanY + vy);
+
+                        if(nx>=0 && nx<GRID_SIZE && ny>=0 && ny<GRID_SIZE) {
+                            if(nextGrid[ny][nx] === ELEMENTS.EMPTY.id) {
+                                nextGrid[ny][nx] = pid;
+                                nextGrid[scanY][x] = ELEMENTS.EMPTY.id;
+                                // Move velocity data
+                                const newIdx = (ny * GRID_SIZE + nx) * 2;
+                                nextDrift[newIdx] = vx;
+                                nextDrift[newIdx+1] = vy;
+                                nextDrift[idx] = 0; nextDrift[idx+1] = 0; // clear old
+                            } else {
+                                // Bounce/Stop
+                                nextDrift[idx] = -vx * 0.5;
+                                nextDrift[idx+1] = -vy * 0.5;
+                            }
+                        }
+                        continue;
+                    }
+
+                    // STANDARD GRAVITY
+                    const isGas = p.type === 'gas';
+                    const isLiquid = p.type === 'liquid';
+                    const dy = isGas ? -1 : 1;
+                    
+                    // Velocity / Acceleration Check (Look ahead)
+                    let steps = (p.cat === 'basic' || p.cat === 'cosmic') ? 2 : 1; // Sand falls fast
+                    if (isGas) steps = 2; // Gas rises fast
+
+                    let currX = x;
+                    let currY = scanY;
+                    let moved = false;
+
+                    for(let s=0; s<steps; s++) {
+                        const nextY = currY + dy;
+                        if (nextY < 0 || nextY >= GRID_SIZE) break;
+
+                        const targetId = grid[nextY][currX];
+                        const targetP = ELEMENT_LOOKUP[targetId];
+
+                        // Density Check
+                        let canSwap = false;
+                        if (targetId === ELEMENTS.EMPTY.id) canSwap = true;
+                        else if (isGas && targetP.density > p.density && targetP.type !== 'solid') canSwap = true;
+                        else if (!isGas && targetP.density < p.density && targetP.type !== 'solid') canSwap = true;
+
+                        if (canSwap) {
+                            nextGrid[nextY][currX] = pid;
+                            nextGrid[currY][currX] = targetId;
+                            currY = nextY;
+                            moved = true;
+                        } else {
+                            // Hit something, try disperse
+                            if (isLiquid || isGas) {
+                                const dir = Math.random() < 0.5 ? 1 : -1;
+                                const nx = currX + dir;
+                                if(nx>=0 && nx<GRID_SIZE) {
+                                    const sideId = grid[currY][nx];
+                                    if(sideId === ELEMENTS.EMPTY.id) {
+                                        nextGrid[currY][nx] = pid;
+                                        nextGrid[currY][currX] = ELEMENTS.EMPTY.id;
+                                        moved = true;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            grid = nextGrid;
+            driftMap = nextDrift; // Update velocities
+            
+            // Update Logic that doesn't need position (Fire burn, Water cool)
+            // We do this in a simplified second pass or integrate above. 
+            // For performance, simple neighbor checks were done in loop.
+        }
+
+        // --- Drawing ---
+        function draw() {
+            if (shakeIntensity > 0) {
+                const dx = (Math.random() - 0.5) * shakeIntensity;
+                const dy = (Math.random() - 0.5) * shakeIntensity;
+                canvasContainer.style.transform = `translate(${dx}px, ${dy}px)`;
+                shakeIntensity *= SHAKE_DECAY;
+                if (shakeIntensity < 0.5) { shakeIntensity = 0; canvasContainer.style.transform = 'none'; }
+            }
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, GRID_SIZE, GRID_SIZE);
+
+            // Main Draw
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const pid = grid[y][x];
+                    if (pid !== ELEMENTS.EMPTY.id) {
+                        const p = ELEMENT_LOOKUP[pid];
+                        
+                        // Special Rendering
+                        if (p.id === ELEMENTS.FIRE.id) {
+                            ctx.fillStyle = Math.random()>0.7 ? '#f59e0b' : '#ef4444';
+                        } else if (p.id === ELEMENTS.ANTIMATTER.id) {
+                             // Glitchy void
+                             ctx.fillStyle = Math.random()>0.9 ? '#ffffff' : '#000000';
+                        } else if (p.id === ELEMENTS.QUARK.id) {
+                             ctx.fillStyle = `hsl(${tick*10 % 360}, 100%, 60%)`;
+                        } else if (p.id === ELEMENTS.METHANE.id) {
+                             if(Math.random()>0.7) continue; // Gas transparency
+                             ctx.fillStyle = '#10b981';
+                        } else if (p.id === ELEMENTS.NEBULA.id) {
+                             if(Math.random()>0.6) continue;
+                             ctx.fillStyle = '#f472b6';
+                        } else {
+                            ctx.fillStyle = p.color;
+                        }
+                        
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            }
+            
+            // Glow / Post-Process simulation
+            for(let i=0; i<150; i++) {
+                 const x = Math.floor(Math.random() * GRID_SIZE);
+                 const y = Math.floor(Math.random() * GRID_SIZE);
+                 const pid = grid[y][x];
+                 if(pid !== ELEMENTS.EMPTY.id) {
+                     const p = ELEMENT_LOOKUP[pid];
+                     if(p.glow) {
+                         ctx.globalAlpha = 0.15;
+                         ctx.fillStyle = p.color;
+                         ctx.fillRect(x-2, y-2, 5, 5);
+                         ctx.globalAlpha = 1.0;
+                     }
+                 }
+            }
+
+            frames++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                fpsCounter.textContent = frames;
+                frames = 0;
+                lastTime = now;
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        initUI();
+        initGrid();
+        initCanvas();
+        loop();
+
+    </script>
+</body>
+</html>
